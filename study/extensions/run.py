@@ -90,7 +90,7 @@ def main():
     finally:
         os.umask(prior_mask)
     print("Verified 744 decisions, two matching designs and five reservation settings.")
-    print("Keep both reports private. The case report contains historical readings.")
+    print("Keep both reports private. The historical examples use station letters and ranks.")
 
 
 if __name__ == "__main__":

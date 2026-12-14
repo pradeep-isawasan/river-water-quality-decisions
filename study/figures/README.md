@@ -11,9 +11,12 @@ python -m pip install -r figures/requirements.txt
 python -B figures/run.py --results "../../private-study/results" --out "../../private-study/figures"
 ```
 
-The script checks the plotting tables against the underlying decisions and writes seven 600 dpi PNG files and seven editable SVG files. It uses the study design and aggregate labels. It derives the example measurements and dates from the private results. The two examples in Figure 7 were selected after the outcomes were known.
+The script checks the plotting tables against the underlying decisions and writes seven 600 dpi PNG files and seven editable SVG files.
 
-**Keep all generated figures private pending disclosure review.** Figure 5 shows event dates. Figure 7 uses station letters and displays individual measurements. The code archive contains no rendered figures or font files.
+- Figure 5 groups transitions by sampling date within each river. Each column shows one occasion with at least one transition. The numbers show their order in time, starting at one for each river. Only those numbers appear in the figure and its SVG labels.
+- Figure 7 uses two historical examples selected after the outcomes were known. Each method ranks the entire eligible group and selects its top two records. Scenario A shows only the stations selected by either method. Scenario B shows every candidate. Positions reflect the full rankings even when some stations are hidden. Letter labels, selection marks and outcome categories replace station identifiers, scores and measurements.
+
+**Keep generated figures private pending disclosure review.** Figure 5 retains river names and the number of transitions on each occasion. The two examples in Figure 7 omit dates and locations. The code archive contains no rendered figures or font files.
 
 ## Fonts
 

@@ -1,7 +1,8 @@
 """Check primary rankings and reconstruct the two historical illustrations.
 
-Only the authorised user's run generates visit-level information. The primary
-input check compares fields interpreted by openpyxl with the workbook XML.
+The workbook check compares fields read by openpyxl with the workbook XML.
+Only the lettered ranks, choices and transition categories appear in each
+example. The underlying observations remain in the private study inputs.
 """
 
 from collections import Counter, defaultdict
@@ -29,7 +30,7 @@ def read_csv(path):
 
 
 def reported_value(s):
-    """The reported text is preserved separately for the case tables."""
+    """Convert a laboratory result to the value used in the analysis."""
     # For example, use 0.05 for a result reported as <0.10 when calculating scores.
     return float(s.lstrip("<")) / (2 if s.startswith("<") else 1)
 
@@ -278,7 +279,7 @@ def year_replay(series, errors, year, saved, groups):
                 assert abs(risk[rule] - float(r[column])) < 1e-10
                 assert int(r[rule]) == int((sid, j) in chosen[rule])
             groups[day.isoformat(), basin[sid], risk["prior_high"]].append(
-                dict(risk=risk, saved=r, past=past, target=nxt, tie=tie(year, (sid, j)))
+                dict(risk=risk, saved=r, high=nxt["high"], tie=tie(year, (sid, j)))
             )
 
 
@@ -305,7 +306,7 @@ def matched_summary(groups, folder):
     }
     stats = {policy: Counter() for policy in RULES}
     for (day, basin, status), group in groups.items():
-        targets = {i for i, r in enumerate(group) if r["target"]["high"]}
+        targets = {i for i, r in enumerate(group) if r["high"]}
         for policy, summary in stats.items():
             review_count = occupied(group, policy)
             reference = records[policy, day, basin, status]
@@ -372,77 +373,64 @@ def matched_summary(groups, folder):
     return stats
 
 
-def lab(visit):
-    """Keep the original reporting precision and any less-than signs for the case table."""
-    return {
-        "date": visit["day"].isoformat(),
-        "nh_mg_l": visit["nh3_n_mg_l"],
-        "ss_mg_l": visit["ss_mg_l"],
-    }
+def case(groups, size, history_places, forecast_places, letters):
+    """Find a unique group by its size and the two independent review counts.
 
-
-def case(groups, basin, size, history_places, forecast_places):
-    """Locate a previously chosen example by its unique composition and workload."""
+    Within this group all previous samples were within both limits. For the
+    illustration, both rankings receive the number of places that forecasts
+    originally assigned. A second comparison uses the other allocation.
+    """
     matches = [
-        (day, cohort)
-        for (day, region, high), cohort in groups.items()
-        if region == basin.upper()
-        and not high
+        cohort
+        for (_, _, high), cohort in groups.items()
+        if not high
         and len(cohort) == size
         and occupied(cohort, "history") == history_places
         and occupied(cohort, "concentration") == forecast_places
     ]
-    assert len(matches) == 1
-    day, group = matches[0]
+    assert len(matches) == 1, "The example must identify exactly one eligible group."
+    group = matches[0]
     ranks = {rule: ordering(group, rule) for rule in RULES}
     counts = {rule: occupied(group, rule) for rule in RULES}
-    if basin == "Muar":
-        labels = {
-            "A": ranks["history"][0],
-            "B": ranks["history"][1],
-            "C": ranks["concentration"][1],
-        }
-    else:
-        assert basin == "Langat"
-        labels = dict(zip("DEFG", ranks["history"], strict=True))
-    assert len(set(labels.values())) == len(labels)
-    assert ranks["history"][0] == ranks["concentration"][0]
+    selected = {rule: set(ranks[rule][:forecast_places]) for rule in RULES}
+
+    # The larger example shows only records on at least one shortlist.
+    # Give letters in history order. Retain each rank in the full group.
+    shown = selected["history"] | selected["concentration"]
+    if len(letters) == size:
+        shown = set(range(size))
+    ordered = [i for i in ranks["history"] if i in shown]
+    labels = dict(zip(ordered, letters, strict=True))
+    assert all(i in labels for i, row in enumerate(group) if row["high"])
+    picked_by = {
+        (True, True): "Both",
+        (True, False): "Recent history",
+        (False, True): "Forecasts",
+        (False, False): "Neither",
+    }
     stations = {}
-    for letter, i in labels.items():
-        row = group[i]
-        past = row["past"]
+    for i, letter in labels.items():
+        picked = (i in selected["history"], i in selected["concentration"])
         stations[letter] = dict(
-            previous=lab(past[-1]),
-            next=lab(row["target"]),
-            assumed_available=(past[-1]["day"] + DELAY).isoformat(),
-            prior_samples=len(past),
-            prior_highs=sum(v["high"] for v in past),
-            high_in_last_six=sum(v["high"] for v in past[-6:]),
-            ss_last_six_mg_l=[v["ss_mg_l"] for v in past[-6:]],
-            history_pct=round(100 * row["risk"]["history"], 2),
-            forecast_pct=round(100 * row["risk"]["concentration"], 2),
             history_rank=ranks["history"].index(i) + 1,
             forecast_rank=ranks["concentration"].index(i) + 1,
-            transition=bool(row["target"]["high"]),
+            selected_by=picked_by[picked],
+            transition="Yes" if group[i]["high"] else "No",
         )
-    # Letters are local to each example. The private reports still contain
-    # real sampling dates and measurements, so do not share those reports.
-    reverse = {i: letter for letter, i in labels.items()}
 
     def choice(method, n):
-        """Take the first n records in rank order, then count newly high samples."""
+        """Take the first n records in rank order, then count their transitions."""
         picks = ranks[method][:n]
         return {
             "reviews": n,
-            "selected": [reverse[i] for i in picks],
-            "flagged": sum(group[i]["target"]["high"] for i in picks),
+            "selected": [labels[i] for i in picks],
+            "flagged": sum(group[i]["high"] for i in picks),
         }
 
     return dict(
-        decision_date=day,
         eligible=len(group),
-        same_date_basin_after_high=len(groups.get((day, basin.upper(), 1), [])),
-        transitions=sum(r["target"]["high"] for r in group),
+        places_in_table=forecast_places,
+        transitions=sum(r["high"] for r in group),
         independent={rule: choice(rule, counts[rule]) for rule in RULES},
         matched={
             str(n): {rule: choice(rule, n) for rule in RULES}
@@ -465,15 +453,15 @@ def report(series, results):
     for year in (2024, 2025):
         year_replay(series, errors, year, saved, groups)
     summary = matched_summary(groups, folder)
-    # These illustrations were chosen after observing the results. No dates,
-    # individual measurements or station identifiers are embedded here.
+    # The authors chose these two illustrations after observing the outcomes.
+    # Reconstruct both groups from the private decisions before checking them.
     cases = {
-        "Muar": case(groups, "Muar", 18, 2, 2),
-        "Langat": case(groups, "Langat", 4, 3, 2),
+        "A": case(groups, 18, 2, 2, "ABC"),
+        "B": case(groups, 4, 3, 2, "DEFG"),
     }
-    assert cases["Muar"]["transitions"] == 1 and cases["Langat"]["transitions"] == 2
+    assert cases["A"]["transitions"] == 1 and cases["B"]["transitions"] == 2
     for name, item in cases.items():
-        expect = [1, 0] if name == "Muar" else [1, 2]
+        expect = [1, 0] if name == "A" else [1, 2]
         for setting in item["matched"].values():
             assert [setting[r]["flagged"] for r in RULES] == expect
     return dict(

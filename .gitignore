@@ -32,6 +32,7 @@
 !/study/extensions/cases.py
 !/study/extensions/run.py
 !/study/extensions/sensitivity.py
+!/study/extensions/test_cases.py
 !/study/figures/README.md
 !/study/figures/charts.py
 !/study/figures/check_plot_data.py

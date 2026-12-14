@@ -173,7 +173,7 @@ def _review_comparison(results, primary):
 
 
 def _transfer_dates(results, transfer):
-    """Count which methods flagged each transition on the dates shown in Figure 5."""
+    """Count which methods flagged each transition on the sampling occasions in Figure 5."""
     reference = {
         (r["river"], r["value"]): r
         for r in _read(results / "transfer/tables/transition_calendar.csv")

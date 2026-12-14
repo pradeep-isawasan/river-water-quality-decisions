@@ -60,7 +60,7 @@ Keep the same environment and working directory. Use the output folder from step
 python -B extensions/run.py --workbook "../../private-study/workbook.xlsx" --results "../../private-study/results" --out "../../private-study/extra"
 ```
 
-This step replays 744 decisions and generates the [additional comparisons and case studies](extensions/README.md). Keep both JSON files private.
+This step replays 744 decisions and generates the [additional comparisons and case studies](extensions/README.md). Keep both JSON files private. Table S4 distinguishes the fraction of groups with a choice from the fraction of reviews that fell in those groups. The filename `r12_analysis.json` is retained for compatibility with earlier runs.
 
 ## 3. Render the seven figures if needed
 
@@ -88,7 +88,7 @@ Paths below are relative to `results` unless labelled `extra`. The output files 
 | What if the number of places is fixed within each group? | `calendar/tables/matched_bounds.csv` and `capacity/tables/capacity_paired.csv` |
 | How often was a choice possible? How sensitive were the findings? | Tables S4–S6 in `extra/r12_analysis.json`, under `opportunities`, `reservations`, `matched` and `relaxed` |
 | How do timing, capacity and priorities affect the decisions? | `capacity/tables/` and `calendar/tables/` include schedule comparisons, indicator counts and relative values |
-| Which records appeared in the two examples? | Figure 7 and Tables S11–S12 use `extra/case_analysis.json`. The cases were selected retrospectively. |
+| Which records appeared in the two examples? | Figure 7 and Tables S11–S12 use `extra/case_analysis.json`. The two examples were selected retrospectively. Each shows the original ranks, selection decisions and transition outcomes. |
 
 ## What the checks establish
 

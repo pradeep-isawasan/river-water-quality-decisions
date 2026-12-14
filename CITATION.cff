@@ -7,7 +7,7 @@ authors:
     given-names: "Pradeep"
     orcid: "https://orcid.org/0000-0002-4208-9547"
     affiliation: "Universiti Teknologi MARA (UiTM), Cawangan Perak, Kampus Tapah, Malaysia"
-version: "1.0.0"
+version: "1.0.1"
 license: MIT
 abstract: >-
   Python software for comparing how recent measurements and machine learning

@@ -1,6 +1,5 @@
 """Figures 2 to 6. Draw the publication charts from the full study results."""
 
-from datetime import date
 import io
 import csv
 import json
@@ -20,7 +19,7 @@ titles = [
     "Recurrence by basin",
     "Review allocation and ranking",
     "Daily and weekly decisions",
-    "Transitions by sampling date",
+    "Transitions by sampling occasion",
     "Timing of reviews",
 ]
 descriptions = [
@@ -28,7 +27,7 @@ descriptions = [
     "Of visits following a sample within limits, 49 of 170 with a recent high and 16 of 295 after six samples within limits were transitions.",
     "With 120 reviews across two years, concentration forecasts flagged 37 transitions and recent history 34. When group counts were matched, both methods flagged 34 under the history allocation and 37 under the forecast allocation. Logistic regression flagged 33 and 36.",
     "Weekly forecast concordance exceeded history on the primary network. Under matched allocations, forecasts flagged between one fewer and two more transitions. History led on concordance for the additional rivers.",
-    None,  # Figure 5 uses the date of the five-station cluster.
+    None,  # Figure 5 derives its description from the recorded transitions.
     "To reach the annual total, the rules had to select every remaining record for 3 of 28 reviews under recent history, 27 under forecasts and 28 under waiting. Forecasts and waiting used 24 reviews in the last round.",
 ]
 WID = 432
@@ -464,71 +463,50 @@ def days(d, data):
 
 
 def date_plot(d, data):
-    """Figure 5 groups transitions by sampling date on the two additional rivers."""
-    t, l = d.text, d.line
+    """Number only occasions with transitions, starting at one for each river.
+
+    Dates determine the order internally. An ordinal is all that enters the
+    picture, including the names of groups in the editable SVG.
+    """
     names = ["both", "history", "concentration", "neither"]
     totals = [
         sum(row[i] for river in data.values() for row in river.values()) for i in range(4)
     ]
-    for i, (x, s) in enumerate(
-        zip([7, 91, 210, 342], ["Both", "History only", "Forecast only", "Neither"])
+    for i, (x, label) in enumerate(
+        zip([7, 88, 211, 345], ["Both", "Recent history only", "Forecast only", "Neither"])
     ):
         d.mark(names[i], x, 7.2, 3.4)
-        t(x + 8.5, 10.5, f"{s} ({totals[i]})", 9.25)
-    for river, x0, x1, name in [
+        d.text(x + 8.5, 10.5, f"{label} ({totals[i]})", 9.25)
+    for river, left, right, name in [
         ("KULIM", 3, 105, "Sungai Kulim"),
         ("KELANTAN", 122, 429, "Sungai Kelantan"),
     ]:
         d.start(river)
-        count = sum(sum(a) for a in data[river].values())
-        t(x0, 31, f"{name} ({count})", 10, True)
-        l(x0, 37, x1, 37, rule)
-        slots = sorted(data[river])
-        w = (x1 - x0) / len(slots)
-        for i, key in enumerate(slots):
-            event = date.fromisoformat(key)
-            x = x0 + (i + 0.5) * w
-            focus = river == "KULIM" and sum(data[river][key]) == 5
-            if focus:
-                d.rect(x - w / 2 + 1, 38, w - 2, 106, "#E1EAF0")
-            d.start(river + "-" + key)
-            row = data[river][key]
-            j = 0
-            for ii, qty in enumerate(row):
-                for t0 in range(qty):
-                    d.mark(names[ii], x, 105 - 13.8 * j, 3.73)
-                    j += 1
-            t(x, 126, event.day, 8.7, focus, "center")
-            t(
-                x,
-                137,
-                [
-                    "Jan",
-                    "Feb",
-                    "Mar",
-                    "Apr",
-                    "May",
-                    "Jun",
-                    "Jul",
-                    "Aug",
-                    "Sep",
-                    "Oct",
-                    "Nov",
-                    "Dec",
-                ][event.month - 1],
-                8.3,
-                focus,
-                "center",
-            )
+        occasions = [data[river][key] for key in sorted(data[river])]
+        total = sum(sum(row) for row in occasions)
+        d.text(left, 31, f"{name} ({total})", 10, True)
+        d.line(left, 37, right, 37, rule)
+        step = (right - left) / len(occasions)
+        for number, row in enumerate(occasions, start=1):
+            x = left + (number - 0.5) * step
+            highlight = river == "KULIM" and sum(row) == 5
+            d.start(f"{river}-occasion-{number}")
+            if highlight:
+                d.rect(x - step / 2 + 1, 38, step - 2, 100, "#E1EAF0")
+            level = 0
+            for marker, quantity in zip(names, row, strict=True):
+                for _ in range(quantity):
+                    d.mark(marker, x, 109 - 15 * level, 3.85)
+                    level += 1
+            d.line(x, 118, x, 121, mute, 0.65)
+            d.text(x, 133, number, 9.15, highlight, "center")
             d.end()
-        l(x0, 114, x1, 114, mute, 0.65)
-        for year in ("2024", "2025"):
-            group = [i for i, k in enumerate(slots) if k.startswith(year)]
-            a = x0 + min(group) * w
-            b = x0 + (max(group) + 1) * w
-            l(a + 2, 145, b - 2, 145, axis, 0.68)
-            t((a + b) / 2, 158, year, 9.05, True, "center")
+        d.line(left, 118, right, 118, mute, 0.65)
         d.end()
+    d.text(
+        WID / 2, 156, "Sampling occasions with transitions, in order within each river",
+        9.35, True, "center",
+    )
 
 
 def timing(d, data):
@@ -601,12 +579,14 @@ def raster(buf, dpi):
 def draw(values, output):
     """Make Figures 2 to 6 from checked values and verify image dimensions and labels."""
     dates = values["5"]
-    (focus,) = [date.fromisoformat(key) for key, row in dates["KULIM"].items() if sum(row) == 5]
+    (cluster,) = [row for row in dates["KULIM"].values() if sum(row) == 5]
+    assert cluster == [1, 0, 4, 0]
     total = sum(sum(row) for river in dates.values() for row in river.values())
     descriptions[4] = (
-        "On Sungai Kulim, forecasts flagged all five transitions on "
-        f"{focus.day} {focus:%B %Y}. History flagged one on this date. "
-        f"The two additional rivers recorded {total} transitions."
+        f"The two additional rivers recorded {total} transitions. "
+        "On one sampling occasion on Sungai Kulim, forecasts flagged all five "
+        "transitions and recent history flagged one. Each column represents one "
+        "occasion with at least one transition. Numbering restarts for each river."
     )
     for n in range(2, 7):
         h = heights[n - 1]

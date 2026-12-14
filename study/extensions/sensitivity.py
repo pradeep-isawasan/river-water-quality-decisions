@@ -237,6 +237,9 @@ def match(dates, regions, ties, live, status, outcomes, selected, saved, strict)
                 "none",
                 "full",
                 "partial",
+                "reviews",
+                "reviews_in_partial",
+                "replaced_places",
                 "mixed_partial",
                 "different_lists",
                 "different_counts",
@@ -264,12 +267,17 @@ def match(dates, regions, ties, live, status, outcomes, selected, saved, strict)
             history_count = len(history_picks & target)
             forecast_count = len(forecast_picks & target)
             tallies["groups"] += 1
+            tallies["reviews"] += places
+            # Both lists have the same length. Count a replacement once by
+            # looking only at records entering the forecast shortlist.
+            tallies["replaced_places"] += len(forecast_picks - history_picks)
             if places == 0:
                 tallies["none"] += 1
             elif places == len(cohort):
                 tallies["full"] += 1
             else:
                 tallies["partial"] += 1
+                tallies["reviews_in_partial"] += places
             tallies["mixed_partial"] += int(
                 0 < places < len(cohort) and 0 < len(target) < len(cohort)
             )
@@ -290,6 +298,14 @@ def match(dates, regions, ties, live, status, outcomes, selected, saved, strict)
                 (key[0], regions[key]) for key in original
             )
         if strict:
+            # One group can have several review places, so the percentages
+            # of groups and of review places use different denominators.
+            assert tallies["reviews"] == sum(not status[k] for k in original)
+            assert tallies["replaced_places"] <= tallies["reviews_in_partial"]
+            tallies["partial_group_pct"] = round(100 * tallies["partial"] / tallies["groups"], 1)
+            tallies["review_place_pct"] = round(
+                100 * tallies["reviews_in_partial"] / tallies["reviews"], 1
+            )
             opportunities[policy] = tallies
         totals[policy] = {
             method: counts(pick, status, outcomes) for method, pick in picked.items()
@@ -381,6 +397,12 @@ def analyse(workbook, results, primary):
     )
     assert [result["primary"]["opportunities"][m]["groups"] for m in METHODS] == [150, 150]
     assert [result["primary"]["opportunities"][m]["partial"] for m in METHODS] == [30, 29]
+    opportunities = result["primary"]["opportunities"]
+    assert [opportunities[m]["reviews"] for m in METHODS] == [80, 75]
+    assert [opportunities[m]["reviews_in_partial"] for m in METHODS] == [51, 49]
+    assert [opportunities[m]["partial_group_pct"] for m in METHODS] == [20.0, 19.3]
+    assert [opportunities[m]["review_place_pct"] for m in METHODS] == [63.8, 65.3]
+    assert [opportunities[m]["replaced_places"] for m in METHODS] == [9, 8]
     assert [result["primary"]["opportunities"][m]["different_lists"] for m in METHODS] == [9, 8]
     assert [result["primary"]["opportunities"][m]["different_counts"] for m in METHODS] == [
         4,

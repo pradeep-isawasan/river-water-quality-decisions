@@ -28,19 +28,22 @@ def groups(results):
     path = results / "primary/tables/decisions.csv"
     with path.open(encoding="utf-8-sig", newline="") as fh:
         source = list(csv.DictReader(fh))
-    # The paper illustrates two groups chosen after examining outcomes.
-    # During the final test year, basin, number eligible and quota identify
-    # these groups uniquely without storing dates or station identifiers.
-    final_year = max(r["year"] for r in source)
-    for basin, n, letters in [("MUAR", 18, "ABC"), ("LANGAT", 4, "DEFG")]:
-        by_day = {}
-        for row in source:
-            if row["year"] == final_year and row["basin"] == basin and row["prior_high"] == "0":
-                by_day.setdefault(row["release"], []).append(row)
+    # These are historical examples selected after the outcomes were known.
+    # Group records as in the matched analysis. Use the group size and both
+    # original quotas to locate the same unique groups as the case tables.
+    candidates = {}
+    for row in source:
+        if row["prior_high"] == "0":
+            key = (row["release"], row["basin"])
+            candidates.setdefault(key, []).append(row)
+    quota = 2
+    for scenario, n, history_quota, letters in [("A", 18, 2, "ABC"), ("B", 4, 3, "DEFG")]:
         matches = [
             group
-            for group in by_day.values()
-            if len(group) == n and sum(int(r["concentration"]) for r in group) == 2
+            for group in candidates.values()
+            if len(group) == n
+            and sum(int(r["history"]) for r in group) == history_quota
+            and sum(int(r["concentration"]) for r in group) == quota
         ]
         require(len(matches) == 1, "Expected one decision group per example.")
         group = matches[0]
@@ -48,7 +51,6 @@ def groups(results):
             all(r["target_date"] > r["release"] for r in group),
             "A review must precede the next sample.",
         )
-        quota = 2
         orders = [
             sorted(range(n), key=lambda i: (-float(group[i][score]), int(group[i]["tiebreak"])))
             for score in SCORES
@@ -57,49 +59,46 @@ def groups(results):
         for k, method in enumerate(METHODS):
             stored = {i for i, r in enumerate(group) if int(r["concentration__" + method])}
             require(chosen[k] == stored, "Selection differs from the saved matched analysis.")
-        # Muar shows the union of the shortlists. Langat shows all candidates.
-        shown = (
-            orders[0][:quota] + [i for i in orders[1][:quota] if i not in chosen[0]]
-            if basin == "MUAR"
-            else orders[0]
-        )
+        # Scenario A shows all selected records. Scenario B shows the entire group.
+        selected = chosen[0] | chosen[1]
+        shown = [i for i in orders[0] if scenario == "B" or i in selected]
         names = dict(zip(shown, letters, strict=True))
         events = {
             i for i, r in enumerate(group) if float(r["ss"]) > 150 or float(r["nh"]) > 0.9
         }
         require(
             events == {i for i, r in enumerate(group) if int(r["new"])}
-            and events == {i for i, r in enumerate(group) if float(r["ss"]) > 150}
             and events.issubset(shown),
             "Unexpected transition or missing outcome.",
         )
+        # Keep original positions in the full rankings even where some records
+        # are omitted from display. No measurements, scores or identifiers leave
+        # this function. Outcomes are categorical.
         values = [
             (
                 names[i],
-                [100 * float(group[i][c]) for c in SCORES],
-                [i in s for s in chosen],
-                float(group[i]["ss"]),
+                [order.index(i) + 1 for order in orders],
+                [i in selected for selected in chosen],
+                i in events,
             )
             for i in shown
         ]
-        yield basin.title(), n, quota, values, [len(s & events) for s in chosen], len(events)
+        yield scenario, n, quota, values, [len(s & events) for s in chosen], len(events)
 
 
 def description(examples):
-    """Derive the alternative text from the compared shortlists and outcomes."""
+    """Describe each decision using the labels in the figure."""
     parts = []
-    for idx, (basin, _, _, rows, _, total) in enumerate(examples):
+    for scenario, n, quota, rows, _, _ in examples:
         first, second = [
-            " and ".join(name for name, _, selected, _ in rows if selected[k]) for k in range(2)
+            " and ".join(name for name, _, chosen, _ in rows if chosen[k]) for k in range(2)
         ]
-        events = " and ".join(name for name, _, _, ss in rows if ss > 150)
-        if idx == 0:
-            parts.append(f"Recent history selected {first} in {basin}.")
-        else:
-            parts.append(f"In {basin} recent history selected {first}.")
-        parts.append(f"Forecasts selected {second}.")
-        prefix = "Only" if total == 1 else "Both" if total == 2 else ""
-        parts.append(f"{prefix} {events} crossed the limit.".strip())
+        events = " and ".join(name for name, _, _, high in rows if high)
+        parts.append(
+            f"Scenario {scenario} allocated {quota} reviews among {n} records. "
+            f"Recent history selected {first}. Forecasts selected {second}. "
+            f"Transitions occurred at {events}."
+        )
     return " ".join(parts)
 
 
@@ -218,62 +217,49 @@ class Drawing:
         image.save(out / "Figure_07.png", dpi=(DPI, DPI))
 
 
-def panel(d, key, y, basin, n, quota, rows, hits, total):
-    """Draw the candidate stations and the two selections for one river basin."""
-    d.start(basin)
-    d.text(3, y, key, 12.3, True)
-    d.text(21, y, basin, 11.15, True)
+def panel(d, y, scenario, n, quota, rows, hits, total):
+    """Display ranks from the complete group alongside the next sample outcome."""
+    d.start("scenario-" + scenario)
+    d.text(3, y, "Scenario " + scenario, 11.0, True)
     d.text(429, y, f"{quota} reviews among {n} records", 9.35, align="right", color=MUTED)
     d.text(3, y + 16, "Station", 9.1, True)
-    d.text(104, y + 16, "Recent history", 9.1, True, "center")
-    d.text(234, y + 16, "Forecasts", 9.1, True, "center")
-    d.text(369, y + 16, "Next SS (mg/L)", 9.1, True, "center")
+    d.text(111, y + 16, "Recent history rank", 9.1, True, "center")
+    d.text(239, y + 16, "Forecast rank", 9.1, True, "center")
+    d.text(370, y + 16, "Next sample", 9.1, True, "center")
     d.line(3, y + 21, 429, y + 21, RULE)
     start = y + 32
     bottom = start + 17 * (len(rows) - 1)
-    for x in (49, 179, 310):
-        d.line(x, start - 6, x, bottom + 6, RULE)
-    for j, (station, scores, choices, ss) in enumerate(rows):
+    for j, (station, ranks, choices, transition) in enumerate(rows):
         yy = start + j * 17
         d.text(18, yy + 3.25, station, 9.55, True, "center")
-        for k, (x, score, chosen, color) in enumerate(
-            zip((49, 179), scores, choices, (BLUE, ORANGE), strict=True)
-        ):
-            end = x + 75 * score / 35
-            require(score <= 35, "Risk score outside current axis range.")
-            d.line(x, yy, end - 2.5, yy, color, 1.4 if chosen else 0.75)
-            d.mark(end, yy, k, chosen)
-            d.text(
-                x + 111,
-                yy + 3.2,
-                f"{score:.1f}%",
-                9.15,
-                chosen,
-                "right",
-                INK if chosen else MUTED,
-            )
-        require(ss <= 300, "Solids concentration outside current axis range.")
-        d.line(310, yy, 310 + 89 * ss / 300, yy, MUTED if ss > 150 else RULE, 5.0)
-        d.text(428, yy + 3.2, f"{ss:g}", 9.25, ss > 150, "right")
-    d.line(354.5, start - 7, 354.5, bottom + 7, INK, 0.9, True)
+        for k, (x, rank, chosen) in enumerate(zip((64, 192), ranks, choices, strict=True)):
+            require(chosen == (rank <= quota), "Selection must agree with rank.")
+            # Positions use the same scale across the two scenarios. The numeral
+            # beside each point gives the true rank among all eligible records.
+            point = x + (rank - 1) * 13
+            require(point <= x + 78, "Increase the space provided for the ranks.")
+            d.line(x, yy, point, yy, RULE, 0.7)
+            d.mark(point, yy, k, chosen)
+            d.text(point + 7, yy + 3.2, rank, 9.5, chosen, "left", INK if chosen else MUTED)
+        outcome = "Transition" if transition else "Within limits"
+        d.text(370, yy + 3.2, outcome, 9.2, transition, "center", INK if transition else MUTED)
     d.text(3, bottom + 19, "Transitions flagged", 9.1, True)
-    for k, x in enumerate([123, 253]):
+    for k, x in enumerate([111, 239]):
         d.text(x, bottom + 19, f"{hits[k]} of {total}", 9.55, True, "center")
 
 
 def draw(results, output):
-    """Rebuild Figure 7 from the two selected groups, keeping the output private."""
+    """Rebuild Figure 7 from the two retrospectively selected groups."""
     examples = list(groups(results))
     d = Drawing(examples)
-    for key, y, group in zip("AB", [12, 122], examples, strict=True):
-        panel(d, key, y, *group)
+    for y, group in zip([12, 122], examples, strict=True):
+        panel(d, y, *group)
     d.start("legend")
     d.line(3, 230, 429, 230, RULE)
-    for x, label, chosen in ((7, "Selected", True), (102, "Not selected", False)):
+    for x, label, chosen in ((7, "Selected", True), (123, "Not selected", False)):
         for k in [0, 1]:
             d.mark(x + 12 * k, 242, k, chosen)
         d.text(x + 22, 245.2, label, 9.15)
-    d.line(226, 236, 226, 248, INK, 0.9, True)
-    d.text(235, 245.2, "Suspended solids (SS) limit of 150 mg/L", 9.15)
+    d.text(429, 245.2, "Rank 1 indicates the highest priority", 9.15, align="right")
     d.save(output)
     print("Figure 7 exported at 3600 × 2100 pixels and 600 dpi.")

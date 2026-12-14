@@ -4,7 +4,7 @@ Your team can review one station record today. Three stations are eligible. Woul
 
 [Try the three-station example](synthetic_demo/walkthrough.py) with fictional measurements. It prints the available scores, the two decisions and the next samples in that order. No research data or notebook software is needed.
 
-This software accompanies *Evaluating the Decision Value of Machine Learning Predictions in River Water Quality Monitoring*. Version 1.0.0 · Pradeep Isawasan · [MIT licence](LICENSE).
+This software accompanies *Evaluating the Decision Value of Machine Learning Predictions in River Water Quality Monitoring*. Version 1.0.1 · Pradeep Isawasan · [MIT licence](LICENSE).
 
 ## 1. Run your first example
 
@@ -69,6 +69,8 @@ Start with [walkthrough.py](synthetic_demo/walkthrough.py). Its `main()` functio
 ## Reproduce the paper with authorised data
 
 The [study guide](study/README.md) explains the full study, the [additional analyses](study/extensions/README.md) and the [seven figures](study/figures/README.md). These use a separate implementation, the original 2021–2025 monitoring workbook and different review capacities. The eight demonstration tests cover the fictional example only.
+
+Version 1.0.1 presents the sampling occasions in chronological order in Figure 5. Figure 7 and the two historical case tables use lettered stations, ranks, selections and outcomes. Table S4 counts both the groups that offered a choice and the review places in those groups. The prediction models and decision rules are unchanged.
 
 The Department of Environment Malaysia (Jabatan Alam Sekitar, JAS) supplied the measurements. Reproducing the article requires separate authorisation to use the exact workbook. Keep that file and all empirical outputs outside the software folder. The study scripts include scientific thresholds, aggregate checks, study settings and file fingerprints. They exclude the workbook, station records, fitted models and empirical outputs.
 
