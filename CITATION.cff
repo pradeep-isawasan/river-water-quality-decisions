@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "Please cite this software using the DOI of the Zenodo version you ran. Cite the accompanying article separately for the empirical results."
+type: software
+title: "Code for Evaluating the Decision Value of Machine Learning Predictions in River Water Quality Monitoring"
+authors:
+  - family-names: "Isawasan"
+    given-names: "Pradeep"
+    orcid: "https://orcid.org/0000-0002-4208-9547"
+    affiliation: "Universiti Teknologi MARA (UiTM), Cawangan Perak, Kampus Tapah, Malaysia"
+version: "1.0.0"
+license: MIT
+abstract: >-
+  Python software for comparing how recent measurements and machine learning
+  forecasts guide the selection of station records for review before sampling.
+  A synthetic demonstration runs without monitoring data. A separate workflow
+  reproduces the study analyses with an independently authorised workbook.
+keywords:
+  - river water quality
+  - machine learning
+  - decision support
+  - review allocation
+  - geographical transfer
+  - synthetic data
+  - Python
